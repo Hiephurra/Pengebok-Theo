@@ -270,7 +270,7 @@ body{padding-bottom:86px}}
 const KEY='theo-pengebok-v1';
 const CATS=[{k:'godteri',n:'Godteri og snacks',c:'#e2512f'},{k:'spill',n:'Spill og apper',c:'#7b5cff'},{k:'klaer',n:'Klær og utstyr',c:'#1d93c9'},{k:'fritid',n:'Fritid og kino',c:'#e29400'},{k:'gaver',n:'Gaver til andre',c:'#d4468a'},{k:'annet',n:'Annet',c:'#7d8496'}];
 const INN=[{k:'gave',n:'Gave'},{k:'pant',n:'Pant'},{k:'salg',n:'Solgt noe'},{k:'annet',n:'Annet'}];
-const DEF_PLIKT=[['Støvsuge underetasjen',{days:[5]}],['Støvsuge trappen',{days:[1,5]}],['Tømme bosset og kildesortere',{mode:'antall',per:3}],['Dekke på og av bordet',{days:[1,3,5]}],['Tømme oppvaskmaskinen',{mode:'antall',per:3}]];
+const DEF_PLIKT=[['Støvsuge underetasjen',{days:[5]}],['Støvsuge trappen',{days:[1,5]}],['Tømme bosset og kildesortere',{mode:'antall',per:3}],['Dekke på og av bordet',{days:[1,3,5]}],['Tømme oppvaskmaskinen',{mode:'antall',per:2}]];
 const DEF_BONUS=[['Lage middag',50],['Vaske badet nede',80],['Vaske badet oppe',50],['Henge opp klær til tørk',20],['Sortere rene klær',20],['Sette på vaskemaskinen eller tørketrommelen',10],['Lage helgedessert eller helgekos',30]];
 const GCOL=['#ffc23a','#4fd69a','#ff8f70','#c3b2ff','#86d8ff'];
 const DAYS=['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'];
@@ -432,7 +432,7 @@ function addDefaults(st,created){
 function demo(){
   let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
   const t=today(),m=monday(t),start=addDays(m,-21);
-  const st={v:3,demo:true,s:{name:'Theo',pin:h('1234'),allowance:150,payday:5,start,trekk:20},chores:[],log:[],tx:[],goals:[],wish:[],budget:{},checks:[],freeze:[]};
+  const st={v:3,demo:true,s:{name:'Theo',pin:h('1234'),allowance:100,payday:5,start,trekk:20},chores:[],log:[],tx:[],goals:[],wish:[],budget:{},checks:[],freeze:[]};
   S=st;addDefaults(st,start);
   st.freeze.push({id:uid(),from:addDays(t,-9),to:addDays(t,-8),note:'Helgetur til besteforeldrene'});
   for(let d=start;d<=t;d=addDays(d,1))for(const c of plikter()){if(frozenBy(d))continue;if(sched(c,d)){if(rnd()<(d<t?.86:.5))st.log.push({id:uid(),cid:c.id,date:d,st:'ok'})}else if(isAnt(c,d)&&rnd()<.44)st.log.push({id:uid(),cid:c.id,date:d,st:'ok'})}
@@ -1033,19 +1033,36 @@ const SK='theo-pengebok-lyd',VOL=.35,AC=window.AudioContext||window.webkitAudioC
 let on=true,ctx=null,mus=null,gain=null,started=false;
 try{on=localStorage.getItem(SK)!=='av'}catch(e){}
 function ac(){try{if(!ctx&&AC)ctx=new AC();if(ctx&&ctx.state==='suspended')ctx.resume()}catch(e){}return ctx}
-function kaching(){
-  const c=ac();if(!c)return;const t=c.currentTime+.02,out=c.createGain();out.gain.value=.5;out.connect(c.destination);
-  const len=Math.floor(c.sampleRate*.08),buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
-  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**2;
-  const n=c.createBufferSource(),bp=c.createBiquadFilter();n.buffer=buf;bp.type='bandpass';bp.frequency.value=900;bp.Q.value=1.2;n.connect(bp);bp.connect(out);n.start(t);
-  const th=c.createOscillator(),tg=c.createGain();th.type='triangle';th.frequency.setValueAtTime(180,t);th.frequency.exponentialRampToValueAtTime(70,t+.09);tg.gain.setValueAtTime(.6,t);tg.gain.exponentialRampToValueAtTime(.001,t+.1);th.connect(tg);tg.connect(out);th.start(t);th.stop(t+.12);
-  const bell=(f,a,s,dur)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(a,s+.005);g.gain.exponentialRampToValueAtTime(.0008,s+dur);o.connect(g);g.connect(out);o.start(s);o.stop(s+dur+.05)};
-  const b=t+.13;[[2093,.35],[2637,.3],[3136,.25],[4186,.18],[5274,.1]].forEach(([f,a],i)=>bell(f,a,b,1.4-i*.15));
-  bell(2349,.2,b+.09,1);bell(3520,.14,b+.09,.9);
+function kaching(){const c=ac();if(c)register(c,c.destination,c.currentTime+.03)}
+function register(c,dest,t){
+  const lim=c.createDynamicsCompressor();lim.threshold.value=-10;lim.knee.value=6;lim.ratio.value=12;lim.attack.value=.002;lim.release.value=.2;
+  const out=c.createGain();out.gain.value=.55;out.connect(lim);lim.connect(dest);
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  const noise=(s,dur,type,f,q,a,shape)=>{const len=Math.max(1,Math.floor(c.sampleRate*dur)),buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(shape?shape(i/len):(1-i/len)**2);
+    const n=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain();n.buffer=buf;fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.value=a;n.connect(fl);fl.connect(g);g.connect(out);n.start(s);return fl};
+  const thud=(s,f1,f2,a,dur)=>{const o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.setValueAtTime(f1,s);o.frequency.exponentialRampToValueAtTime(f2,s+dur);g.gain.setValueAtTime(a,s);g.gain.exponentialRampToValueAtTime(.001,s+dur);o.connect(g);g.connect(out);o.start(s);o.stop(s+dur+.02)};
+  const ping=(f,a,s,dur)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(a,s+.003);g.gain.exponentialRampToValueAtTime(.0006,s+dur);o.connect(g);g.connect(out);o.start(s);o.stop(s+dur+.03)};
+  // 1. Tasten trykkes ned: klikk og «ka-tsjonk»
+  noise(t,.018,'highpass',2500,.7,.5);
+  thud(t+.01,150,60,.7,.12);noise(t+.01,.07,'bandpass',500,1.5,.6);
+  // 2. Skuffen glir ut med skrall
+  const sl=noise(t+.05,.28,'bandpass',700,2,.35,x=>Math.sin(Math.PI*x)*.9);sl.frequency.setValueAtTime(600,t+.05);sl.frequency.linearRampToValueAtTime(1600,t+.33);
+  for(let i=0;i<9;i++)noise(t+.06+i*.028,.008,'bandpass',rnd(2200,3200),3,.35);
+  // 3. Klokka: «tsjing»
+  const b=t+.1;[[2093,.32],[2637,.28],[3136,.22],[4186,.16],[5274,.09]].forEach(([f,a],i)=>ping(f,a,b,1.5-i*.18));
+  ping(2349,.18,b+.08,1.1);ping(3520,.12,b+.08,1);
+  // 4. Skuffen slår i stopperen, myntene rister
+  thud(t+.34,110,55,.75,.14);noise(t+.34,.05,'bandpass',900,1.2,.55);
+  // 5. Masse mynter: korte, skarpe klirr
+  const clink=(s,f,a)=>{const g=a*(1-Math.min(.85,(s-t-.34)/1.5));
+    [[1,1,rnd(.05,.11)],[2.76,.7,rnd(.03,.07)],[5.4,.45,rnd(.015,.04)]].forEach(([m,k,dur])=>{const ff=f*m;if(ff<15000){const o=c.createOscillator(),gg=c.createGain();o.frequency.value=ff;gg.gain.setValueAtTime(g*k,s);gg.gain.exponentialRampToValueAtTime(.0005,s+dur);o.connect(gg);gg.connect(out);o.start(s);o.stop(s+dur+.02)}});
+    noise(s,.004,'highpass',7000,.7,g*2.2)};
+  for(let i=0;i<30;i++){const s=t+.34+Math.pow(Math.random(),1.6)*1.0,f=rnd(3800,6800),a=rnd(.09,.2);clink(s,f,a);if(Math.random()<.4)clink(s+rnd(.025,.06),f*rnd(1.02,1.08),a*.6)}
 }
 function music(v){
   if(!on)return;
-  if(!mus){mus=new Audio('nocturne.mp3');mus.loop=true;mus.preload='auto';mus.setAttribute('playsinline','');
+  if(!mus){const SRC=['Nocturne%20in%20Eb%20Op.%209%20No.%202.m4a','nocturne.mp3'];let si=0;mus=new Audio(SRC[0]);mus.addEventListener('error',()=>{if(++si<SRC.length){mus.src=SRC[si];if(started&&on){const p=mus.play();if(p&&p.catch)p.catch(()=>{})}}});mus.loop=true;mus.preload='auto';mus.setAttribute('playsinline','');
     const c=ac();if(c){try{const src=c.createMediaElementSource(mus);gain=c.createGain();src.connect(gain);gain.connect(c.destination)}catch(e){gain=null}}}
   if(gain)gain.gain.value=v;else mus.volume=v;
   const p=mus.play();if(p&&p.catch)p.catch(()=>{});
