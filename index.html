@@ -1033,7 +1033,12 @@ const SK='theo-pengebok-lyd',VOL=.35,AC=window.AudioContext||window.webkitAudioC
 let on=true,ctx=null,mus=null,gain=null,started=false;
 try{on=localStorage.getItem(SK)!=='av'}catch(e){}
 function ac(){try{if(!ctx&&AC)ctx=new AC();if(ctx&&ctx.state==='suspended')ctx.resume()}catch(e){}return ctx}
-function kaching(){const c=ac();if(c)register(c,c.destination,c.currentTime+.03)}
+// Hieps eget ka-ching-opptak. Lyden ligger fra ca. 2,2 s til 3,55 s i fila. Laget lyd brukes hvis fila mangler.
+const KF='Ka-ching.m4a',K_AT=2.2,K_LEN=1.35;let kbuf=null;
+try{fetch(KF).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(a=>{const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;const oc=new O(1,1,44100);oc.decodeAudioData(a,b=>{kbuf=b},()=>{})}).catch(()=>{})}catch(e){}
+function kaching(){const c=ac();if(!c)return;
+  if(kbuf){try{const s=c.createBufferSource(),g=c.createGain(),t=c.currentTime+.01;s.buffer=kbuf;g.gain.setValueAtTime(.9,t);g.gain.setValueAtTime(.9,t+K_LEN-.15);g.gain.linearRampToValueAtTime(0,t+K_LEN);s.connect(g);g.connect(c.destination);s.start(t,K_AT,K_LEN);return}catch(e){}}
+  register(c,c.destination,c.currentTime+.03)}
 function register(c,dest,t){
   const lim=c.createDynamicsCompressor();lim.threshold.value=-10;lim.knee.value=6;lim.ratio.value=12;lim.attack.value=.002;lim.release.value=.2;
   const out=c.createGain();out.gain.value=.55;out.connect(lim);lim.connect(dest);
