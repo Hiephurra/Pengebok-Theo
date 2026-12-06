@@ -1060,14 +1060,21 @@ function register(c,dest,t){
     noise(s,.004,'highpass',7000,.7,g*2.2)};
   for(let i=0;i<30;i++){const s=t+.34+Math.pow(Math.random(),1.6)*1.0,f=rnd(3800,6800),a=rnd(.09,.2);clink(s,f,a);if(Math.random()<.4)clink(s+rnd(.025,.06),f*rnd(1.02,1.08),a*.6)}
 }
+// Opptaket starter med ca. 3,6 s stillhet og er svakt innspilt, derfor startpunkt og forsterkning per fil.
+const SRC=[{u:'Nocturne%20in%20Eb%20Op.%209%20No.%202.m4a',at:3.6,g:3.5},{u:'nocturne.mp3',at:0,g:1}];let si=0;
+const lvl=v=>v*SRC[si].g;
 function music(v){
   if(!on)return;
-  if(!mus){const SRC=['Nocturne%20in%20Eb%20Op.%209%20No.%202.m4a','nocturne.mp3'];let si=0;mus=new Audio(SRC[0]);mus.addEventListener('error',()=>{if(++si<SRC.length){mus.src=SRC[si];if(started&&on){const p=mus.play();if(p&&p.catch)p.catch(()=>{})}}});mus.loop=true;mus.preload='auto';mus.setAttribute('playsinline','');
+  if(!mus){mus=new Audio(SRC[0].u);mus.preload='auto';mus.setAttribute('playsinline','');
+    mus.addEventListener('error',()=>{if(++si<SRC.length){mus.src=SRC[si].u;if(started&&on){fadeIn()}}});
+    mus.addEventListener('ended',()=>{if(on){try{mus.currentTime=SRC[si].at}catch(e){}const p=mus.play();if(p&&p.catch)p.catch(()=>{})}});
     const c=ac();if(c){try{const src=c.createMediaElementSource(mus);gain=c.createGain();src.connect(gain);gain.connect(c.destination)}catch(e){gain=null}}}
-  if(gain)gain.gain.value=v;else mus.volume=v;
+  if(gain)gain.gain.value=lvl(v);else mus.volume=Math.min(1,lvl(v));
   const p=mus.play();if(p&&p.catch)p.catch(()=>{});
 }
-function fadeIn(){if(!mus||!on)return;try{mus.currentTime=0}catch(e){}if(gain&&ctx){const t=ctx.currentTime;gain.gain.cancelScheduledValues(t);gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(VOL,t+2)}else mus.volume=VOL}
+function fadeIn(){if(!mus||!on)return;try{mus.currentTime=SRC[si].at}catch(e){}
+  if(gain&&ctx){const t=ctx.currentTime;gain.gain.cancelScheduledValues(t);gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(lvl(VOL),t+.12)}else mus.volume=Math.min(1,lvl(VOL));
+  const p=mus.play();if(p&&p.catch)p.catch(()=>{})}
 function stop(){if(mus)mus.pause()}
 const btn=document.getElementById('snd'),sp=document.getElementById('splash');
 function setBtn(){btn.setAttribute('aria-pressed',String(on));btn.setAttribute('aria-label',on?'Skru av lyd':'Skru på lyd');btn.classList.toggle('off',!on)}
